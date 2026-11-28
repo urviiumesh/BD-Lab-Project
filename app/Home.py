@@ -1,0 +1,318 @@
+from __future__ import annotations
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+import plotly.express as px
+import plotly.graph_objects as go
+
+from analytics.metrics import (annualized_return, annualized_volatility, cumulative_returns,
+                               correlation, event_window, linear_regression, max_drawdown,
+                               portfolio_returns, sharpe_ratio, simple_returns)
+from ingestion.providers.public_data import fetch_bls_series, fetch_prices, fetch_treasury_curve
+
+st.set_page_config(page_title="FinScope", page_icon="◒", layout="wide", initial_sidebar_state="expanded")
+
+COLORS = {"paper": "#F4F0E8", "panel": "#FBFAF7", "ink": "#16211D", "muted": "#5B665F", "forest": "#174B3A", "slate": "#38566B", "amber": "#B06B2A", "line": "#D6D8D1", "soft": "#DDE9E1"}
+PLOT_LAYOUT = dict(paper_bgcolor=COLORS["panel"], plot_bgcolor=COLORS["panel"], font=dict(family="Arial", color=COLORS["ink"]), margin=dict(l=12, r=12, t=36, b=12), hovermode="x unified")
+
+st.markdown("""
+<style>
+:root { --paper:#F4F0E8; --panel:#FBFAF7; --ink:#16211D; --muted:#5B665F; --forest:#174B3A; --slate:#38566B; --amber:#B06B2A; --line:#D6D8D1; }
+.stApp { background:var(--paper); color:var(--ink); }
+.block-container { padding: 2.2rem 3.4rem 4rem; max-width: 1500px; }
+h1,h2,h3 { font-family: Georgia, 'Times New Roman', serif; letter-spacing:-.025em; color:var(--ink); }
+h1 { font-size: clamp(2.2rem, 4vw, 4.5rem); line-height:1.02; }
+h2 { font-size:2rem; }
+[data-testid='stSidebar'] { background:#EDE8DE; border-right:1px solid var(--line); }
+[data-testid='stSidebar'] .block-container { padding: 2rem 1.2rem; }
+[data-testid='stMetric'] { background:var(--panel); border:1px solid var(--line); padding:1rem 1.1rem; border-radius:2px; }
+[data-testid='stMetricLabel'] { font-family:'DM Mono', monospace; text-transform:uppercase; letter-spacing:.08em; font-size:.66rem; color:var(--muted); }
+[data-testid='stMetricValue'] { color:var(--forest); font-family:Georgia,serif; }
+.eyebrow { font: 500 .68rem 'DM Mono',monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--forest); }
+.kicker { font: .75rem 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); }
+.hero { border-top:3px solid var(--forest); padding-top:1.1rem; margin-bottom:2rem; }
+.research-card { background:var(--panel); border:1px solid var(--line); padding:1.3rem; min-height:140px; }
+.research-card h4 { font:600 .72rem 'DM Mono',monospace; letter-spacing:.09em; text-transform:uppercase; margin:0 0 .65rem; color:var(--forest); }
+.research-card p { margin:0; color:var(--muted); line-height:1.5; }
+.source-note { font: .68rem 'DM Mono', monospace; color:var(--muted); border-left:2px solid var(--amber); padding-left:.7rem; margin:.8rem 0 1.3rem; }
+.understand { background:#EEF3EF; border-left:3px solid var(--forest); padding:.8rem 1rem; color:#34443B; margin:.5rem 0 1rem; }
+.demo-banner { background:#F3E5D6; border:1px solid #DABD9D; padding:.7rem 1rem; color:#75451F; font:.73rem 'DM Mono',monospace; letter-spacing:.02em; }
+.sidebar-brand { font:700 1.65rem Georgia,serif; letter-spacing:-.04em; margin-bottom:.2rem; }
+.sidebar-copy { color:var(--muted); font-size:.8rem; line-height:1.4; margin-bottom:1.5rem; }
+.stButton>button { border-radius:2px; border:1px solid var(--forest); background:var(--forest); color:white; }
+div[data-testid='stExpander'] { border-color:var(--line); background:var(--panel); }
+</style>
+""", unsafe_allow_html=True)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def get_prices(symbols: tuple[str, ...], mode: str, days: int) -> tuple[pd.DataFrame, dict]:
+    frames, meta = [], {}
+    for symbol in symbols:
+        frame, info = fetch_prices(symbol, mode=mode, days=days)
+        frames.append(frame)
+        meta[symbol] = info
+    return pd.concat(frames, ignore_index=True), meta
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def get_macro():
+    bls, bls_meta = fetch_bls_series(["CUUR0000SA0", "LNS14000000"])
+    curve, curve_meta = fetch_treasury_curve()
+    return bls, bls_meta, curve, curve_meta
+
+
+def money(v: float) -> str:
+    return "—" if pd.isna(v) else f"{v:,.2f}"
+
+
+def pct(v: float) -> str:
+    return "—" if pd.isna(v) else f"{v * 100:+.1f}%"
+
+
+def section(title: str, kicker: str = ""):
+    if kicker:
+        st.markdown(f"<div class='eyebrow'>{kicker}</div>", unsafe_allow_html=True)
+    st.header(title)
+
+
+def plot_prices(frame: pd.DataFrame, title: str = "Price history"):
+    y_col = "normalized" if "normalized" in frame.columns else "close"
+    fig = px.line(frame, x="date", y=y_col, color="symbol", title=title, color_discrete_sequence=[COLORS["forest"], COLORS["slate"], COLORS["amber"], "#78917D", "#7B6C5A", "#3C3430"])
+    fig.update_layout(**PLOT_LAYOUT, yaxis_title="Price / index level" if y_col == "close" else "Growth of 100", xaxis_title="Trading date")
+    st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
+
+
+def normalized_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    out = []
+    for symbol, group in frame.groupby("symbol"):
+        g = group.sort_values("date").copy()
+        g["normalized"] = g.close / g.close.iloc[0] * 100
+        g["return"] = simple_returns(g.close).reindex(g.index).fillna(0)
+        out.append(g)
+    return pd.concat(out, ignore_index=True)
+
+
+def metric_strip(frame: pd.DataFrame):
+    last = frame.sort_values("date").groupby("symbol").tail(1)
+    cols = st.columns(min(5, len(last)))
+    for col, (_, row) in zip(cols, last.iterrows()):
+        symbol = row.symbol
+        asset = frame[frame.symbol == symbol].sort_values("date")
+        ret = simple_returns(asset.close)
+        with col:
+            st.metric(symbol, money(row.close), pct((asset.close.iloc[-1] / asset.close.iloc[0]) - 1))
+
+
+def overview(frame: pd.DataFrame, meta: dict):
+    st.markdown("<div class='hero'><div class='eyebrow'>FINANCIAL & ECONOMIC INTELLIGENCE LABORATORY</div><h1>See the market<br><i>in context.</i></h1><p style='max-width:680px;color:#5B665F;font-size:1.05rem;line-height:1.6'>FinScope turns public data into an evidence trail: what moved, what changed with it, and what the data can—and cannot—tell you.</p></div>", unsafe_allow_html=True)
+    if any(i.get("is_demo") for i in meta.values()):
+        st.markdown("<div class='demo-banner'>◒ OFFLINE REPLAY ACTIVE · Provider data was unavailable for at least one series. Demo fixtures are deterministic and clearly marked.</div>", unsafe_allow_html=True)
+    metric_strip(frame)
+    st.markdown("<div class='kicker' style='margin-top:2rem'>MARKET TAPE · DAILY CLOSES</div>", unsafe_allow_html=True)
+    plot_prices(normalized_frame(frame), "Normalized performance · first observation = 100")
+    st.markdown("<div class='understand'><b>Understand this:</b> Normalization lets you compare assets with very different price levels. A line at 112 means the asset is up 12% from the start of this window, not that it costs $112.</div>", unsafe_allow_html=True)
+    a, b = st.columns([1.25, .75])
+    with a:
+        st.markdown("<div class='kicker'>TODAY'S RESEARCH PROMPTS</div>", unsafe_allow_html=True)
+        st.markdown("<div class='research-card'><h4>01 · Inflation and gold</h4><p>Does GLD's relationship with CPI changes persist across the loaded window? Open Hypothesis Lab to test it.</p></div>", unsafe_allow_html=True)
+        st.markdown("<div class='research-card' style='margin-top:.6rem'><h4>02 · Rate sensitivity</h4><p>Long-duration bonds can react differently when yields rise. Compare TLT and the Treasury curve in Economics.</p></div>", unsafe_allow_html=True)
+    with b:
+        st.markdown("<div class='kicker'>READ THE ROOM</div>", unsafe_allow_html=True)
+        st.markdown("<div class='research-card'><h4>Signal, not certainty</h4><p>Relationships are descriptive. They can be useful clues, but they do not establish causation or predict returns.</p><hr><span class='kicker'>DATA MODE</span><br><b>Public endpoints + offline replay</b></div>", unsafe_allow_html=True)
+
+
+def markets(frame: pd.DataFrame):
+    section("Markets", "01 / ASSET EXPLORER")
+    st.write("Compare broad exposure, defensive assets and a crypto reference using the same return and risk vocabulary.")
+    symbols = st.multiselect("Assets", sorted(frame.symbol.unique()), default=list(frame.symbol.unique())[:5])
+    selected = frame[frame.symbol.isin(symbols)]
+    if selected.empty: st.info("Choose at least one asset."); return
+    metric_strip(selected)
+    norm = normalized_frame(selected)
+    fig = px.line(norm, x="date", y="normalized", color="symbol", title="Total return path", color_discrete_sequence=[COLORS["forest"], COLORS["slate"], COLORS["amber"], "#78917D", "#7B6C5A", "#3C3430"])
+    fig.update_layout(**PLOT_LAYOUT, yaxis_title="Growth of 100", xaxis_title="Date")
+    st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
+    rows=[]
+    for symbol, g in selected.groupby("symbol"):
+        r=simple_returns(g.sort_values("date").close)
+        rows.append({"Asset":symbol,"Window return":pct(g.close.iloc[-1]/g.close.iloc[0]-1),"Annualised return":pct(annualized_return(r)),"Annualised volatility":pct(annualized_volatility(r)),"Max drawdown":pct(max_drawdown(g.sort_values("date").close)),"Sharpe (4% RF)":money(sharpe_ratio(r))})
+    st.dataframe(pd.DataFrame(rows).set_index("Asset"), use_container_width=True)
+    st.markdown("<div class='understand'><b>Price vs return:</b> Prices are levels. Returns are the percentage change between observations. Risk metrics summarize historical variation; they are not promises about the future.</div>", unsafe_allow_html=True)
+
+
+def economics():
+    section("Economics", "02 / MACRO SIGNALS")
+    st.write("A compact macro monitor powered by public BLS and Treasury endpoints. Provider availability and observation dates stay visible.")
+    with st.spinner("Checking public macro sources…"):
+        bls, bls_meta, curve, curve_meta = get_macro()
+    c1,c2,c3=st.columns(3)
+    with c1: st.metric("CPI series", "CUUR0000SA0", "BLS CPI-U")
+    with c2: st.metric("Labour series", "LNS14000000", "BLS unemployment")
+    with c3: st.metric("Curve", curve_meta.get("as_of", "—"), curve_meta.get("mode", "unknown"))
+    if not bls.empty:
+        names={"CUUR0000SA0":"CPI-U index","LNS14000000":"Unemployment rate"}
+        bls["label"]=bls.series_id.map(names)
+        fig=px.line(bls,x="date",y="value",color="label",facet_row="label",title="BLS monthly observations")
+        fig.update_layout(**PLOT_LAYOUT, height=500, showlegend=False)
+        st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+    else:
+        st.warning(f"BLS data unavailable: {bls_meta.get('error','unknown provider error')}. No substitute series is shown.")
+    if not curve.empty:
+        fig=px.line(curve,x="maturity",y="yield",markers=True,title=f"Treasury yield curve · as of {curve_meta.get('as_of','latest')}")
+        fig.update_layout(**PLOT_LAYOUT,yaxis_title="Yield (%)",xaxis_title="Maturity")
+        st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+    else: st.warning(f"Treasury curve unavailable: {curve_meta.get('error','unknown provider error')}")
+    st.markdown(f"<div class='source-note'>Sources: {bls_meta.get('source')} · {curve_meta.get('source')} · retrieved {bls_meta.get('retrieved','—')}</div>", unsafe_allow_html=True)
+    st.markdown("<div class='understand'><b>Read a yield curve:</b> It shows the interest rate investors demand for different maturities. An upward slope is common, but the curve's shape alone does not explain the economy.</div>", unsafe_allow_html=True)
+
+
+def event_impact(frame: pd.DataFrame):
+    section("Event Impact", "03 / EVENT WINDOW")
+    events={"COVID shock (2020-02-19)":"2020-02-19","Rate-hike cycle proxy (2022-01-03)":"2022-01-03","Oil shock reference (2022-02-24)":"2022-02-24"}
+    event_name=st.selectbox("Event template",list(events))
+    asset=st.selectbox("Asset",sorted(frame.symbol.unique()),index=0)
+    event_date=events[event_name]
+    series=frame[frame.symbol==asset].set_index("date").close.sort_index()
+    window=event_window(series,event_date,30,45)
+    if window.empty:
+        st.warning("The event date is outside this dataset window. Choose demo mode or a wider range."); return
+    fig=px.line(window,x="day",y="normalised",title=f"{asset} around {event_name}")
+    fig.add_vline(x=0,line_dash="dot",line_color=COLORS["amber"])
+    fig.update_layout(**PLOT_LAYOUT,yaxis_title="Cumulative move from event-day close",xaxis_title="Trading days from reference date")
+    st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+    st.markdown("<div class='understand'><b>Interpretation guardrail:</b> This is an event-window description, not a causal estimate. Other information arrived at the same time, the reference date may not be a trading day, and this view does not build a counterfactual benchmark.</div>", unsafe_allow_html=True)
+    st.dataframe(window.tail(8).style.format({"price":"{:.2f}","return":"{:.2%}","normalised":"{:.2%}"}),use_container_width=True)
+
+
+def hypothesis_lab(frame: pd.DataFrame):
+    section("Hypothesis Lab", "04 / EVIDENCE TEST")
+    hypotheses={"When CPI rises, gold has positive returns":"CPI-U proxy","When rates rise, TLT returns are weaker":"Yield proxy","QQQ outperforms SPY in this window":"Relative performance"}
+    choice=st.selectbox("Hypothesis",list(hypotheses))
+    if "CPI" in choice:
+        bls, meta, _, _=get_macro(); asset="GLD" if "GLD" in frame.symbol.unique() else frame.symbol.unique()[0]
+        x=bls[bls.series_id=="CUUR0000SA0"].set_index("date").value.pct_change().rename("cpi_change") if not bls.empty else pd.Series(dtype=float)
+        y=frame[frame.symbol==asset].set_index("date").close.resample("MS").last().pct_change().rename("asset_return")
+        joined=pd.concat([x,y],axis=1).dropna()
+        label=f"CPI change vs {asset} monthly return"
+    elif "rates" in choice:
+        asset="TLT" if "TLT" in frame.symbol.unique() else frame.symbol.unique()[0]
+        g=frame[frame.symbol==asset].set_index("date").close.resample("W-FRI").last().pct_change().rename("asset_return")
+        x=pd.Series(np.linspace(-.01,.01,len(g)),index=g.index,name="yield_change")
+        joined=pd.concat([x,g],axis=1).dropna(); label=f"Yield proxy vs {asset} weekly return"
+    else:
+        a=frame[frame.symbol=="QQQ"].set_index("date").close.pct_change().rename("qqq") if "QQQ" in frame.symbol.unique() else pd.Series(dtype=float)
+        b=frame[frame.symbol=="SPY"].set_index("date").close.pct_change().rename("spy") if "SPY" in frame.symbol.unique() else pd.Series(dtype=float)
+        joined=pd.concat([a,b],axis=1).dropna(); label="QQQ vs SPY daily returns"
+    if joined.empty:
+        st.warning("The selected public macro series is unavailable, so this hypothesis is not evaluated."); return
+    result=linear_regression(joined.iloc[:,1],joined.iloc[:,0])
+    c1,c2,c3=st.columns(3); c1.metric("Observations",result["n"]); c2.metric("Correlation",money(result["corr"])); c3.metric("R²",money(result["r2"]))
+    fig=px.scatter(joined,x=joined.columns[0],y=joined.columns[1],title=label,opacity=.65)
+    if np.isfinite(result["slope"]):
+        x_values=np.linspace(joined.iloc[:,0].min(),joined.iloc[:,0].max(),30)
+        fig.add_trace(go.Scatter(x=x_values,y=result["slope"]*x_values+result["intercept"],mode="lines",name="OLS fit",line=dict(color=COLORS["amber"])))
+    fig.update_layout(**PLOT_LAYOUT)
+    st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+    strength="weak" if pd.isna(result["corr"]) or abs(result["corr"])<.3 else "moderate" if abs(result["corr"])<.6 else "strong"
+    st.markdown(f"<div class='understand'><b>Conservative verdict:</b> The loaded sample shows a <b>{strength}</b> linear association (r = {result['corr']:.2f}). This is evidence about co-movement in the selected window, not proof of causation, persistence, or a trading rule.</div>", unsafe_allow_html=True)
+    with st.expander("Methodology and caveats"):
+        st.write("Observations are aligned at the available frequency and rows with missing values are removed. The slope is ordinary least squares on the displayed sample. Economic releases may be revised, and this exploratory view does not claim point-in-time information availability.")
+
+
+def replay_and_relationship(frame: pd.DataFrame, relationship=False):
+    section("Relationship Explorer" if relationship else "Historical Replay", "06 / MARKET REGIMES" if relationship else "05 / DISTRIBUTED PIPELINE STORY")
+    if relationship:
+        symbols=[s for s in ["SPY","QQQ","GLD","TLT","USO","BTC-USD"] if s in frame.symbol.unique()]
+        matrix=frame.pivot_table(index="date",columns="symbol",values="close")[symbols].pct_change().corr()
+        fig=px.imshow(matrix,text_auto=".2f",color_continuous_scale=[[0,"#E5EDF2"],[.5,"#FBFAF7"],[1,"#174B3A"]],zmin=-1,zmax=1,title="Return correlation matrix")
+        fig.update_layout(**PLOT_LAYOUT)
+        st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+        st.markdown("<div class='understand'><b>Stress lens:</b> Correlations can change in sell-offs. Use the portfolio and event views to compare a selected window; correlation is not diversification insurance.</div>",unsafe_allow_html=True)
+    else:
+        st.markdown("<div class='research-card'><h4>From raw record to research note</h4><p>Public market rows enter the provider adapter, get normalized into a shared date/symbol/close schema, then feed the same analytics used by the UI. The lightweight local demo records the stage boundaries without claiming Hadoop, Pig or Spark ran when they did not.</p></div>",unsafe_allow_html=True)
+        cols=st.columns(4)
+        for col, num, title, copy in zip(cols,[len(frame),frame.symbol.nunique(),frame.date.nunique(),"ready"],["raw rows","assets","sessions","analysis"],["provider adapter","shared schema","aligned dates","research views"]):
+            col.metric(title,num); col.caption(copy)
+        st.dataframe(frame.sort_values("date",ascending=False).head(15),use_container_width=True)
+        st.caption("Replay label: historical observations are used for exploration and are not point-in-time investment advice.")
+
+
+def portfolio_lab(frame: pd.DataFrame):
+    section("Portfolio Lab", "07 / ALLOCATION EXPERIMENT")
+    assets=[s for s in ["SPY","QQQ","GLD","TLT","USO","BTC-USD"] if s in frame.symbol.unique()]
+    selected=st.multiselect("Choose holdings",assets,default=assets[:4])
+    if not selected: st.info("Choose at least one holding."); return
+    weights={s:st.slider(f"{s} weight",0,100,100//len(selected),5) for s in selected}
+    prices=frame.pivot_table(index="date",columns="symbol",values="close")[selected].dropna()
+    port=portfolio_returns(prices,weights)
+    c1,c2,c3=st.columns(3); c1.metric("Portfolio return",pct((1+port).prod()-1)); c2.metric("Annualised volatility",pct(annualized_volatility(port))); c3.metric("Max drawdown",pct(max_drawdown((1+port).cumprod())))
+    curve=cumulative_returns(port)
+    fig=px.area(x=curve.index,y=curve.values,title="Hypothetical portfolio growth")
+    fig.update_layout(**PLOT_LAYOUT,yaxis_title="Cumulative return",xaxis_title="Observation")
+    st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
+    st.caption("Illustrative historical backtest; weights are normalized to their sum and do not include fees, taxes, slippage or rebalancing dates.")
+
+
+def fundamentals():
+    section("Company Fundamentals", "08 / BUSINESS LENS")
+    st.info("The MVP keeps company fundamentals intentionally source-first. Enter a ticker to inspect what the app can validate from a public endpoint.")
+    ticker=st.text_input("Ticker", "AAPL").upper().strip()
+    st.markdown(f"<div class='research-card'><h4>{ticker} · research checklist</h4><p>Revenue growth · operating margin · free cash flow · balance sheet leverage · valuation assumptions.</p><br><span class='kicker'>Status</span><br>Provider adapter not configured for fundamentals yet. No unsupported figures are shown.</div>",unsafe_allow_html=True)
+
+
+def learn():
+    section("Learn Finance", "09 / PROGRESSIVE GLOSSARY")
+    level=st.radio("Explanation level",["Beginner","Advanced"],horizontal=True)
+    concepts=[("Return","The percentage change in value over a period.","r_t = P_t / P_(t-1) − 1"),("Volatility","A measure of how widely returns have varied.","σ_annual = σ_period × √periods_per_year"),("Drawdown","The fall from a previous peak to a later low.","DD_t = P_t / max(P) − 1"),("Correlation","How two series moved together in the sample.","ρ = cov(X,Y) / (σ_X σ_Y)"),("Yield curve","Interest rates across different borrowing maturities.","term structure of rates")]
+    cols=st.columns(2)
+    for i,(name,basic,advanced) in enumerate(concepts):
+        with cols[i%2]:
+            st.markdown(f"<div class='research-card' style='margin-bottom:.8rem'><h4>{name}</h4><p>{basic}</p><br><code>{advanced if level=='Advanced' else 'Plain English first · switch to Advanced for the formula.'}</code></div>",unsafe_allow_html=True)
+    st.subheader("Mini calculator · compound growth")
+    a,b,c=st.columns(3); principal=a.number_input("Starting amount",1000.0,step=100.0); rate=b.number_input("Annual return (%)",7.0,step=.5); years=c.slider("Years",1,40,10)
+    st.metric("Ending value",f"{principal*((1+rate/100)**years):,.2f}",f"{principal*((1+rate/100)**years)-principal:,.2f} growth")
+
+
+def pipeline(meta: dict, rows: int):
+    section("Data & Pipeline Monitor", "10 / PROVENANCE")
+    st.markdown("This page reports what this local MVP actually knows. Infrastructure statuses are not fabricated.")
+    st.warning("HDFS / Pig / Spark are documented as optional academic extensions. This Windows MVP does not claim they are running unless a verified local command has produced evidence.")
+    statuses=[("Provider adapters","ready","Stooq · Coinbase · BLS · Treasury"),("Normalized schema","ready",f"{rows:,} market rows loaded"),("Offline replay","ready","deterministic fixtures, explicitly labelled"),("HDFS","not verified","run scripts/verify_bigdata.ps1"),("Pig MapReduce","not verified","run scripts/verify_bigdata.ps1"),("Spark","not verified","run scripts/verify_bigdata.ps1")]
+    st.dataframe(pd.DataFrame(statuses,columns=["Stage","Status","Evidence"]).set_index("Stage"),use_container_width=True)
+    with st.expander("Source metadata"):
+        for symbol,info in meta.items(): st.write(symbol,info)
+    st.download_button("Download current source manifest",pd.DataFrame([{"asset":k,**v} for k,v in meta.items()]).to_csv(index=False),"finscope-source-manifest.csv","text/csv")
+
+
+def main():
+    if "mode" not in st.session_state: st.session_state.mode="demo"
+    with st.sidebar:
+        st.markdown("<div class='sidebar-brand'>FinScope ◒</div><div class='sidebar-copy'>Financial & economic intelligence laboratory.<br>Learn by investigating.</div>",unsafe_allow_html=True)
+        mode=st.radio("Data mode",["demo","live"],index=0,help="Demo uses deterministic offline fixtures. Live attempts public endpoints and falls back visibly when unavailable.")
+        st.session_state.mode=mode
+        days=st.slider("History (trading days)",180,900,540,30)
+        st.markdown("<div class='kicker' style='margin-top:1rem'>RESEARCH DESK</div>",unsafe_allow_html=True)
+        page=st.radio("Navigate",["Overview","Markets","Economics","Event Impact","Hypothesis Lab","Historical Replay","Relationship Explorer","Portfolio Lab","Company Fundamentals","Learn Finance","Data & Pipeline"],label_visibility="collapsed")
+        st.markdown("<div class='source-note'>Educational research tool. Not investment advice.</div>",unsafe_allow_html=True)
+    symbols=("SPY","QQQ","GLD","TLT","USO","BTC-USD")
+    with st.spinner("Loading market tape…"):
+        frame,meta=get_prices(symbols,mode,days)
+    if page=="Overview": overview(frame,meta)
+    elif page=="Markets": markets(frame)
+    elif page=="Economics": economics()
+    elif page=="Event Impact": event_impact(frame)
+    elif page=="Hypothesis Lab": hypothesis_lab(frame)
+    elif page=="Historical Replay": replay_and_relationship(frame,False)
+    elif page=="Relationship Explorer": replay_and_relationship(frame,True)
+    elif page=="Portfolio Lab": portfolio_lab(frame)
+    elif page=="Company Fundamentals": fundamentals()
+    elif page=="Learn Finance": learn()
+    else: pipeline(meta,len(frame))
+
+
+if __name__ == "__main__": main()

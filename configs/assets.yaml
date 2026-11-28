@@ -1,0 +1,19 @@
+assets:
+  - symbol: SPY
+    label: S&P 500 ETF
+    provider_symbol: spy.us
+  - symbol: QQQ
+    label: Nasdaq 100 ETF
+    provider_symbol: qqq.us
+  - symbol: GLD
+    label: Gold ETF
+    provider_symbol: gld.us
+  - symbol: TLT
+    label: 20+ Year Treasury ETF
+    provider_symbol: tlt.us
+  - symbol: USO
+    label: Oil ETF
+    provider_symbol: uso.us
+  - symbol: BTC-USD
+    label: Bitcoin / USD
+    provider_symbol: BTC-USD

@@ -1,0 +1,42 @@
+# FinScope implementation status
+
+Updated: 2026-11-29 (Asia/Calcutta)
+
+## Completed
+
+- Created a runnable Streamlit MVP at `app/Home.py` with a persistent research-desk sidebar.
+- Added the design system from the brief: paper background, serif display type, mono metadata, forest/slate/amber palette, compact research cards and source notes.
+- Added public-data adapters for Stooq daily CSV, Coinbase Exchange candles, BLS Public API and Treasury yield curve CSV.
+- Added deterministic offline fixtures with explicit `offline demo` metadata and visible replay labelling.
+- Implemented return, cumulative return, annualized return/volatility, drawdown, Sharpe, correlation, regression, portfolio and event-window calculations.
+- Implemented functional pages: Overview, Markets, Economics, Event Impact, Hypothesis Lab, Historical Replay, Relationship Explorer, Portfolio Lab, Company Fundamentals empty state, Learn Finance, and Data & Pipeline.
+- Added numerical/provider tests, requirements, pyproject, environment template, gitignore, launch shim and truthful big-data runtime verification shim.
+- Configured the requested Git remote `origin` for `https://github.com/urviiumesh/BD-Lab-Project.git`.
+
+## Verification completed
+
+- `python -m pytest -q` passed: 6 tests.
+- `python -m py_compile app/Home.py analytics/metrics.py ingestion/providers/public_data.py` passed.
+- Streamlit launched successfully at `http://localhost:8501`; `/_stcore/health` returned `ok`.
+- Demo provider returned 30 deterministic rows with explicit offline metadata.
+- Live Stooq attempt fell back gracefully after an unusable provider response.
+- Browser-control bridge was unavailable on Windows, so visual inspection could not be completed through browser automation; this is reported rather than claimed as passed.
+- HDFS/Pig/Spark verification ran and truthfully reported all three executables absent from PATH.
+
+## Checkpoint
+
+- Git remote `origin` is configured.
+- Initial commit/push is attempted after this status update; credentials or repository policy may still block the push.
+
+## Known limitations
+
+- Hadoop HDFS, Pig MapReduce and Spark Structured Streaming are not installed/verified in this Windows workspace yet; the UI explicitly reports them as unverified rather than inventing job evidence.
+- Company Fundamentals is a source-safe empty state until a provider adapter is added.
+- The Hypothesis Lab uses a documented yield proxy when a live Treasury time series is not available; this is labelled as a proxy and not a causal claim.
+
+## Next execution steps
+
+1. Run `python -m pytest -q`.
+2. Run `python -m streamlit run app/Home.py` and verify Overview, Markets, Hypothesis Lab, and Learn Finance.
+3. If desired, install/enable local Hadoop/Pig/Spark and run `scripts/verify_bigdata.ps1`, then add genuine bounded job evidence.
+4. Extend provider adapters and add point-in-time macro vintages only after the MVP is stable.

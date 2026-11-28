@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+.streamlit/
+data/raw/
+data/processed/
+data/*.db
+logs/
+.env

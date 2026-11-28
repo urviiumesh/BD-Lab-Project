@@ -1,0 +1,12 @@
+indicators:
+  - key: cpi_u
+    series_id: CUUR0000SA0
+    source: BLS
+    frequency: monthly
+  - key: unemployment
+    series_id: LNS14000000
+    source: BLS
+    frequency: monthly
+  - key: treasury_curve
+    source: US Treasury
+    frequency: daily

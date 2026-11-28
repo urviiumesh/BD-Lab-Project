@@ -1,0 +1,10 @@
+events:
+  - name: COVID shock
+    reference_date: 2020-02-19
+    interpretation: descriptive event window; not causal
+  - name: Rate-hike cycle proxy
+    reference_date: 2022-01-03
+    interpretation: descriptive event window; not causal
+  - name: Oil shock reference
+    reference_date: 2022-02-24
+    interpretation: descriptive event window; not causal
