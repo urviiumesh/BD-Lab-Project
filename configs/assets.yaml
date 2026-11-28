@@ -1,0 +1,8 @@
+assets:
+  SPY: {name: S&P 500 ETF, asset_class: equity, provider: coinbase_or_import}
+  QQQ: {name: Nasdaq-100 ETF, asset_class: equity, provider: import}
+  GLD: {name: Gold ETF proxy, asset_class: commodity_proxy, provider: import}
+  TLT: {name: Long Treasury ETF proxy, asset_class: bond_proxy, provider: import}
+  XLE: {name: Energy sector ETF, asset_class: equity, provider: import}
+  BTC-USD: {name: Bitcoin, asset_class: cryptocurrency, provider: coinbase}
+  ETH-USD: {name: Ether, asset_class: cryptocurrency, provider: coinbase}

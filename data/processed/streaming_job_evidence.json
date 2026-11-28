@@ -1,0 +1,90 @@
+{
+  "checkpoint": "hdfs://localhost:9000/finscope/checkpoints/stream_metrics",
+  "completed_at_utc": "2026-11-28T20:16:28.625839+00:00",
+  "exception": null,
+  "input": "hdfs://localhost:9000/finscope/stream/inbox",
+  "last_progress": {
+    "batchId": 3,
+    "durationMs": {
+      "addBatch": 939,
+      "commitOffsets": 37,
+      "getBatch": 1,
+      "latestOffset": 0,
+      "queryPlanning": 72,
+      "triggerExecution": 1102,
+      "walCommit": 42
+    },
+    "eventTime": {
+      "watermark": "2026-02-25T23:50:00.000Z"
+    },
+    "id": "622916d3-9d40-4846-9605-3d6deed6c638",
+    "inputRowsPerSecond": 0.0,
+    "name": null,
+    "numInputRows": 0,
+    "processedRowsPerSecond": 0.0,
+    "runId": "645ef1d7-1555-497e-ba34-608b7bebdff0",
+    "sink": {
+      "description": "FileSink[hdfs://localhost:9000/finscope/gold/stream_metrics]",
+      "numOutputRows": -1
+    },
+    "sources": [
+      {
+        "description": "FileStreamSource[hdfs://localhost:9000/finscope/stream/inbox]",
+        "endOffset": {
+          "logOffset": 2
+        },
+        "inputRowsPerSecond": 0.0,
+        "latestOffset": null,
+        "numInputRows": 0,
+        "processedRowsPerSecond": 0.0,
+        "startOffset": {
+          "logOffset": 2
+        }
+      }
+    ],
+    "stateOperators": [
+      {
+        "allRemovalsTimeMs": 125,
+        "allUpdatesTimeMs": 19,
+        "commitTimeMs": 59,
+        "customMetrics": {
+          "loadedMapCacheHitCount": 12,
+          "loadedMapCacheMissCount": 0,
+          "stateOnCurrentVersionSizeBytes": 1000
+        },
+        "memoryUsedBytes": 8784,
+        "numRowsDroppedByWatermark": 0,
+        "numRowsRemoved": 25,
+        "numRowsTotal": 1,
+        "numRowsUpdated": 0,
+        "numShufflePartitions": 2,
+        "numStateStoreInstances": 2,
+        "operatorName": "stateStoreSave"
+      },
+      {
+        "allRemovalsTimeMs": 0,
+        "allUpdatesTimeMs": 105,
+        "commitTimeMs": 80,
+        "customMetrics": {
+          "loadedMapCacheHitCount": 6,
+          "loadedMapCacheMissCount": 0,
+          "numDroppedDuplicateRows": 0,
+          "stateOnCurrentVersionSizeBytes": 16216
+        },
+        "memoryUsedBytes": 20280,
+        "numRowsDroppedByWatermark": 0,
+        "numRowsRemoved": 0,
+        "numRowsTotal": 75,
+        "numRowsUpdated": 0,
+        "numShufflePartitions": 2,
+        "numStateStoreInstances": 2,
+        "operatorName": "dedupe"
+      }
+    ],
+    "timestamp": "2026-11-28T20:16:27.478Z"
+  },
+  "once": true,
+  "output": "hdfs://localhost:9000/finscope/gold/stream_metrics",
+  "spark_version": "3.5.6",
+  "status": "success"
+}

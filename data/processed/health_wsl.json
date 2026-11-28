@@ -1,0 +1,19 @@
+{
+  "component": "hadoop-local",
+  "status": "success",
+  "runtime": "WSL2 native",
+  "updated_at": "2026-11-28T20:34:06.201598+00:00",
+  "hdfs": {
+    "status": "success",
+    "exit_code": 0,
+    "output": "Configured Capacity: 1081101176832 (1006.85 GB)\nPresent Capacity: 1019593967683 (949.57 GB)\nDFS Remaining: 1019546742784 (949.53 GB)\nDFS Used: 47224899 (45.04 MB)\nDFS Used%: 0.00%\nReplicated Blocks:\n\tUnder replicated blocks: 26\n\tBlocks with corrupt replicas: 0\n\tMissing blocks: 0\n\tMissing blocks (with replication factor 1): 0\n\tBadly Distributed Blocks: 26\n\tLow redundancy blocks with highest priority to recover: 0\n\tPending deletion blocks: 0\nErasure Coded Block Groups: \n\tLow redundancy block groups: 0\n\tBlock groups with corrupt internal blocks: 0\n\tMissing block groups: 0\n\tBadly Distributed Blocks: 0\n\tLow redundancy blocks with highest priority to recover: 0\n\tPending deletion blocks: 0\n\n-------------------------------------------------\nLive datanodes (1):\n\nName: 127.0.0.1:9866 (localhost)\nHostname: URVIUMESH.localdomain\nDecommission Status : Normal\nConfigured Capacity: 1081101176832 (1006.85 GB)\nDFS Used: 47224899 (45.04 MB)\nNon DFS Used: 6514853821 (6.07 GB)\nDFS Remaining: 1019546742784 (949.53 GB)\nDFS Used%: 0.00%\nDFS Remaining%: 94.31%\nConfigured Cache Capacity: 0 (0 B)\nCache Used: 0 (0 B)\nCache Remaining: 0 (0 B)\nCache Used%: 100.00%\nCache Remaining%: 0.00%\nXceivers: 0\nLast contact: Sat Nov 28 20:34:06 UTC 2026\nLast Block Report: Sat Nov 28 19:57:51 UTC 2026\nNum of Blocks: 153\n\n\n",
+    "error": "WARNING: log4j.properties is not found. HADOOP_CONF_DIR may be incomplete.\n"
+  },
+  "yarn": {
+    "status": "success",
+    "exit_code": 0,
+    "output": "2026-11-28 20:34:09,144 INFO  [main] client.DefaultNoHARMFailoverProxyProvider (DefaultNoHARMFailoverProxyProvider.java:init(64)) - Connecting to ResourceManager at /0.0.0.0:8032\nTotal Nodes:1\n         Node-Id\t     Node-State\tNode-Http-Address\tNumber-of-Running-Containers\nURVIUMESH.localdomain:35761\t        RUNNING\tURVIUMESH.localdomain:8042\t                           0\n",
+    "error": "WARNING: log4j.properties is not found. HADOOP_CONF_DIR may be incomplete.\n"
+  },
+  "message": "HDFS and YARN health reports captured locally."
+}

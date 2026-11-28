@@ -1,0 +1,17 @@
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+.tools/
+.runtime/
+logs/
+*.log
+.DS_Store
+
+# Runtime downloads and large/generated datasets
+data/raw/*.csv
+data/processed/*.csv
+data/processed/*.crc
+data/processed/*.log
+data/processed/health_local.json
+
