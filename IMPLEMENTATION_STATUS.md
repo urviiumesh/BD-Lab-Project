@@ -20,6 +20,7 @@ Updated: 2026-11-29 (Asia/Calcutta)
 - Streamlit launched successfully at `http://localhost:8501`; `/_stcore/health` returned `ok`.
 - Demo provider returned 30 deterministic rows with explicit offline metadata.
 - Live Stooq attempt fell back gracefully after an unusable provider response.
+- Treasury curve endpoint returned 8 maturity points; BLS returned an unavailable response and the UI preserves that empty state.
 - Browser-control bridge was unavailable on Windows, so visual inspection could not be completed through browser automation; this is reported rather than claimed as passed.
 - HDFS/Pig/Spark verification ran and truthfully reported all three executables absent from PATH.
 
