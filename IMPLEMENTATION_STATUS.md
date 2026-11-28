@@ -14,7 +14,7 @@ Updated: 2026-11-29 (Asia/Calcutta)
 - Added the Streamlit UI with the four core research capabilities: Event Impact, Hypothesis Lab, Relationship Explorer and Portfolio Lab.
 - Added provider-aware Overview, Markets, Economics, Company Fundamentals, Learn Finance, Historical Replay and Data & Pipeline pages.
 - Added unit tests, application compile checks, evidence artifacts, architecture and method documentation.
-- Verified local HDFS/YARN, Pig, Spark batch, Spark streaming and Streamlit behavior. Git remote is configured as `origin` and the project is ready to commit/push.
+- Verified local HDFS/YARN, Pig, Spark batch, Spark streaming and Streamlit behavior. The rebuild is committed as `489a611` and pushed to the configured `origin` (`main`).
 
 ## Verified evidence
 
@@ -32,10 +32,10 @@ Updated: 2026-11-29 (Asia/Calcutta)
 - The single-node runtime is for coursework, learning and reproducibility, not production scale or high availability.
 - Pig's current demo join can legitimately produce zero matched rows when event dates do not overlap the market observation window; the successful job status is retained and the source rows remain inspectable.
 
-## Next execution steps
+## Optional next steps
 
 1. Replace the event fixture with a real, legally obtained event export and rerun Pig.
 2. Add richer cross-source materialization for BLS, Treasury, World Bank, EIA and SEC into HDFS bronze/silver zones.
 3. Add regression tests for each provider's schema and for non-empty/empty event-window semantics.
-4. Commit and push this local rebuild to the configured GitHub origin.
+4. Keep the local evidence artifacts current after each pipeline change; do not commit raw downloads or runtime logs.
 
