@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from analytics.metrics import (annualized_return, annualized_volatility, correlation,
                                cumulative_returns, linear_regression, max_drawdown,
-                               portfolio_returns, sharpe_ratio, simple_returns)
+                               portfolio_returns, relative_performance, sharpe_ratio, simple_returns)
 
 
 def test_simple_and_cumulative_returns():
@@ -39,3 +39,10 @@ def test_portfolio_weights_normalize():
     r = portfolio_returns(prices, {"A": 1, "B": 1})
     assert len(r) == 2
     assert r.iloc[0] > 0
+
+
+def test_relative_performance_tests_direction_not_correlation():
+    prices = pd.DataFrame({"QQQ": [100, 110, 121], "SPY": [100, 105, 110]})
+    result = relative_performance(prices, "QQQ", "SPY")
+    assert result["relative_return"] > 0
+    assert result["positive_day_share"] == 1

@@ -68,6 +68,18 @@ def linear_regression(y: pd.Series, x: pd.Series) -> dict:
     return {"n": len(joined), "slope": float(slope), "intercept": float(intercept), "r2": float(1 - ss_res / ss_tot) if ss_tot else float("nan"), "corr": float(joined.x.corr(joined.y))}
 
 
+def relative_performance(price_frame: pd.DataFrame, asset: str, benchmark: str) -> dict:
+    """Compare two assets in return space, including the direction of outperformance."""
+    prices = price_frame[[asset, benchmark]].dropna()
+    returns = prices.pct_change().dropna()
+    if returns.empty:
+        return {"n": 0, "asset_return": float("nan"), "benchmark_return": float("nan"), "relative_return": float("nan"), "positive_day_share": float("nan"), "relative_series": pd.Series(dtype=float)}
+    asset_total = float((1 + returns[asset]).prod() - 1)
+    benchmark_total = float((1 + returns[benchmark]).prod() - 1)
+    relative = returns[asset] - returns[benchmark]
+    return {"n": len(returns), "asset_return": asset_total, "benchmark_return": benchmark_total, "relative_return": asset_total - benchmark_total, "positive_day_share": float((relative > 0).mean()), "relative_series": relative}
+
+
 def event_window(prices: pd.Series, event_date: str, before: int = 20, after: int = 20) -> pd.DataFrame:
     p = pd.to_numeric(prices, errors="coerce").dropna().sort_index()
     event = pd.Timestamp(event_date)
