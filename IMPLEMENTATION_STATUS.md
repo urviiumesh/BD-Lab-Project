@@ -31,7 +31,8 @@ Updated: 2026-11-29 (Asia/Calcutta)
 ## Checkpoint
 
 - Git remote `origin` is configured.
-- Revision commit/push follows this status update.
+- Revision commit `f09e62e` is pushed to `origin/main`.
+- The working tree is clean after removing the temporary setup marker.
 
 ## Known limitations
 
