@@ -88,6 +88,30 @@ def section(title: str, kicker: str = ""):
     st.header(title)
 
 
+def market_provenance(meta: dict, symbols: list[str], start=None, end=None, extra: str = ""):
+    items=[]
+    for symbol in symbols:
+        info=meta.get(symbol, {})
+        items.append(f"{symbol}: {info.get('mode', 'unknown')} · {info.get('source', 'source unavailable')}")
+    period=""
+    if start is not None and end is not None:
+        period=f" · observations {pd.Timestamp(start).date()} to {pd.Timestamp(end).date()}"
+    suffix=f" · {extra}" if extra else ""
+    st.markdown(f"<div class='source-note'><b>Provenance:</b> {' | '.join(items)}{period}{suffix}</div>", unsafe_allow_html=True)
+
+
+def provider_provenance(info: dict, label: str, start=None, end=None, extra: str = ""):
+    period=""
+    if start is not None and end is not None:
+        period=f" · observations {pd.Timestamp(start).date()} to {pd.Timestamp(end).date()}"
+    suffix=f" · {extra}" if extra else ""
+    st.markdown(f"<div class='source-note'><b>{label}:</b> {info.get('mode', 'unknown')} · {info.get('source', 'source unavailable')}{period}{suffix}</div>", unsafe_allow_html=True)
+
+
+def go_to_page(page: str):
+    st.session_state["page"] = page
+
+
 def plot_prices(frame: pd.DataFrame, title: str = "Price history"):
     y_col = "normalized" if "normalized" in frame.columns else "close"
     fig = px.line(frame, x="date", y=y_col, color="symbol", title=title, color_discrete_sequence=[COLORS["forest"], COLORS["slate"], COLORS["amber"], "#78917D", "#7B6C5A", "#3C3430"])
@@ -143,8 +167,12 @@ def overview(frame: pd.DataFrame, meta: dict):
         snap=[]
         for symbol, group in frame.groupby("symbol"):
             g=group.sort_values("date").tail(min(90, len(group)))
-            snap.append({"Asset":symbol,"90D return":pct(g.close.iloc[-1]/g.close.iloc[0]-1),"90D volatility":pct(annualized_volatility(simple_returns(g.close)))})
-        st.dataframe(pd.DataFrame(snap).sort_values("90D return", ascending=False).set_index("Asset"), use_container_width=True)
+            snap.append({"Asset":symbol,"return_numeric":g.close.iloc[-1]/g.close.iloc[0]-1,"volatility_numeric":annualized_volatility(simple_returns(g.close))})
+        snap_frame=pd.DataFrame(snap).sort_values("return_numeric", ascending=False)
+        snap_frame["90D return"]=snap_frame["return_numeric"].map(pct)
+        snap_frame["Annualised volatility"]=snap_frame["volatility_numeric"].map(pct)
+        st.dataframe(snap_frame[["Asset","90D return","Annualised volatility"]].set_index("Asset"), use_container_width=True)
+        st.caption("90 observations where available; volatility is annualised. Rows are sorted by the numeric return before display formatting.")
     with right:
         st.markdown("<div class='kicker'>HERO ANALYSIS · RATE CONTEXT</div>", unsafe_allow_html=True)
         if not curve.empty:
@@ -156,8 +184,10 @@ def overview(frame: pd.DataFrame, meta: dict):
     st.markdown("<div class='kicker'>RESEARCH PROMPT RAIL</div>", unsafe_allow_html=True)
     prompts = [("01 · Inflation and gold", "Does GLD's relationship with CPI changes persist?", "Hypothesis Lab"), ("02 · Rate sensitivity", "What happens to long-duration bonds when observed yields change?", "Hypothesis Lab"), ("03 · Stress regimes", "Do relationships look different on the worst market days?", "Relationship Explorer")]
     prompt_cols=st.columns(3)
-    for col,(title,copy,dest) in zip(prompt_cols,prompts):
-        with col: st.markdown(f"<div class='research-card'><h4>{title}</h4><p>{copy}</p><br><span class='kicker'>Open {dest}</span></div>", unsafe_allow_html=True)
+    for idx,(col,(title,copy,dest)) in enumerate(zip(prompt_cols,prompts)):
+        with col:
+            st.markdown(f"<div class='research-card'><h4>{title}</h4><p>{copy}</p></div>", unsafe_allow_html=True)
+            st.button(f"Open {dest}", key=f"prompt_{idx}", on_click=go_to_page, args=(dest,), use_container_width=True)
     st.markdown("<div class='understand'><b>Signal, not certainty:</b> These views describe the loaded sample. Provider dates, revisions, missing observations and the selected data mode are part of the evidence trail.</div>", unsafe_allow_html=True)
 
 
@@ -206,7 +236,7 @@ def economics():
     st.markdown("<div class='understand'><b>Read a yield curve:</b> It shows the interest rate investors demand for different maturities. An upward slope is common, but the curve's shape alone does not explain the economy.</div>", unsafe_allow_html=True)
 
 
-def event_impact(frame: pd.DataFrame):
+def event_impact(frame: pd.DataFrame, meta: dict):
     section("Event Impact", "03 / EVENT WINDOW")
     events={"COVID shock (2020-02-19)":"2020-02-19","Rate-hike cycle proxy (2022-01-03)":"2022-01-03","Oil shock reference (2022-02-24)":"2022-02-24"}
     event_name=st.selectbox("Event template",list(events))
@@ -215,7 +245,9 @@ def event_impact(frame: pd.DataFrame):
     series=frame[frame.symbol==asset].set_index("date").close.sort_index()
     window=event_window(series,event_date,30,45)
     if window.empty:
+        market_provenance(meta,[asset],series.index.min(),series.index.max(),extra=f"reference event {event_date}; no overlap")
         st.warning("The event date is outside this dataset window. Choose demo mode or a wider range."); return
+    market_provenance(meta,[asset],series.index.min(),series.index.max(),extra=f"event reference {event_date}; descriptive window")
     fig=px.line(window,x="day",y="normalised",title=f"{asset} around {event_name}")
     fig.add_vline(x=0,line_dash="dot",line_color=COLORS["amber"])
     fig.update_layout(**PLOT_LAYOUT,yaxis_title="Cumulative move from event-day close",xaxis_title="Trading days from reference date")
@@ -224,12 +256,12 @@ def event_impact(frame: pd.DataFrame):
     st.dataframe(window.tail(8).style.format({"price":"{:.2f}","return":"{:.2%}","normalised":"{:.2%}"}),use_container_width=True)
 
 
-def hypothesis_lab(frame: pd.DataFrame):
+def hypothesis_lab(frame: pd.DataFrame, meta: dict):
     section("Hypothesis Lab", "04 / EVIDENCE TEST")
     hypotheses={"When CPI rises, gold has positive returns":"CPI-U proxy","When rates rise, TLT returns are weaker":"Yield proxy","QQQ outperforms SPY in this window":"Relative performance"}
     choice=st.selectbox("Hypothesis",list(hypotheses))
     if "CPI" in choice:
-        bls, meta, _, _, _, _=get_macro(); asset="GLD" if "GLD" in frame.symbol.unique() else frame.symbol.unique()[0]
+        bls, bls_info, _, _, _, _=get_macro(); asset="GLD" if "GLD" in frame.symbol.unique() else frame.symbol.unique()[0]
         x=bls[bls.series_id=="CUUR0000SA0"].set_index("date").value.pct_change().rename("cpi_change") if not bls.empty else pd.Series(dtype=float)
         y=frame[frame.symbol==asset].set_index("date").close.resample("MS").last().pct_change().rename("asset_return")
         joined=pd.concat([x,y],axis=1).dropna()
@@ -238,6 +270,9 @@ def hypothesis_lab(frame: pd.DataFrame):
         _, _, _, _, rates, rates_meta=get_macro()
         asset="TLT" if "TLT" in frame.symbol.unique() else frame.symbol.unique()[0]
         if rates.empty or "yield_10y" not in rates.columns:
+            asset_dates=frame[frame.symbol==asset].date
+            market_provenance(meta,[asset],asset_dates.min(),asset_dates.max(),extra=f"Treasury history year={rates_meta.get('year','unknown')}; no aligned rate observations")
+            provider_provenance(rates_meta,"Treasury history",extra=f"requested year={rates_meta.get('year','unknown')}")
             st.warning(f"Rate history is inconclusive: {rates_meta.get('error', 'no dated Treasury yield history was returned')}. This hypothesis is not evaluated and no synthetic input is substituted.")
             return
         g=frame[frame.symbol==asset].set_index("date").close.resample("W-FRI").last().pct_change().rename("asset_return")
@@ -251,6 +286,7 @@ def hypothesis_lab(frame: pd.DataFrame):
         if comparison["n"] == 0:
             st.warning("No aligned QQQ/SPY observations are available."); return
         relative_curve=cumulative_returns(comparison["relative_series"])
+        market_provenance(meta,["QQQ","SPY"],prices.index.min(),prices.index.max(),extra="relative-return direction test")
         st.markdown("<div class='understand'><b>Direction test:</b> “QQQ outperforms SPY” is evaluated using total return difference and the share of trading days with positive excess return—not correlation alone.</div>", unsafe_allow_html=True)
         c1,c2,c3,c4=st.columns(4)
         c1.metric("QQQ total return",pct(comparison["asset_return"]))
@@ -264,7 +300,23 @@ def hypothesis_lab(frame: pd.DataFrame):
         st.markdown(f"<div class='understand'><b>Conservative verdict:</b> The loaded sample {verdict} the stated direction: QQQ excess return was {pct(comparison['relative_return'])}. This is historical relative performance, not a forecast or causal explanation.</div>", unsafe_allow_html=True)
         return
     if joined.empty:
+        if "CPI" in choice:
+            provider_provenance(bls_info,"BLS CPI",x.index.min() if not x.empty else None,x.index.max() if not x.empty else None)
+            asset_dates=frame[frame.symbol==asset].date
+            market_provenance(meta,[asset],asset_dates.min(),asset_dates.max(),extra="no aligned CPI/asset observations")
+        else:
+            provider_provenance(rates_meta,"Treasury history",rates.date.min() if not rates.empty else None,rates.date.max() if not rates.empty else None,extra="no aligned Treasury/asset observations")
+            asset_dates=frame[frame.symbol==asset].date
+            market_provenance(meta,[asset],asset_dates.min(),asset_dates.max(),extra="no aligned Treasury/asset observations")
         st.warning("The selected source series has no aligned observations, so this hypothesis is inconclusive and not evaluated."); return
+    if "CPI" in choice:
+        provider_provenance(bls_info,"BLS CPI",x.index.min(),x.index.max())
+        asset_dates=frame[frame.symbol==asset].date
+        market_provenance(meta,[asset],asset_dates.min(),asset_dates.max(),extra="monthly aligned sample")
+    else:
+        provider_provenance(rates_meta,"Treasury history",rates.date.min(),rates.date.max(),extra=f"year={rates_meta.get('year','unknown')}")
+        asset_dates=frame[frame.symbol==asset].date
+        market_provenance(meta,[asset],asset_dates.min(),asset_dates.max(),extra="weekly aligned sample")
     result=linear_regression(joined.iloc[:,1],joined.iloc[:,0])
     c1,c2,c3=st.columns(3); c1.metric("Observations",result["n"]); c2.metric("Correlation",money(result["corr"])); c3.metric("R²",money(result["r2"]))
     fig=px.scatter(joined,x=joined.columns[0],y=joined.columns[1],title=label,opacity=.65)
@@ -279,7 +331,7 @@ def hypothesis_lab(frame: pd.DataFrame):
         st.write("Observations are aligned at the available frequency and rows with missing values are removed. The slope is ordinary least squares on the displayed sample. Economic releases may be revised, and this exploratory view does not claim point-in-time information availability.")
 
 
-def replay_and_relationship(frame: pd.DataFrame, relationship=False):
+def replay_and_relationship(frame: pd.DataFrame, relationship=False, meta: dict | None = None):
     section("Relationship Explorer" if relationship else "Historical Replay", "06 / MARKET REGIMES" if relationship else "05 / DISTRIBUTED PIPELINE STORY")
     if relationship:
         symbols=[s for s in ["SPY","QQQ","GLD","TLT","USO","BTC-USD"] if s in frame.symbol.unique()]
@@ -288,6 +340,7 @@ def replay_and_relationship(frame: pd.DataFrame, relationship=False):
         stress_cutoff=market_return.quantile(.10)
         stress=returns[market_return <= stress_cutoff]
         normal=returns[market_return > stress_cutoff]
+        market_provenance(meta or {}, symbols, returns.index.min(), returns.index.max(), extra="normal/stress split computed from loaded market window")
         st.caption(f"Stress period = the worst 10% of equal-weighted available asset-return days (threshold {stress_cutoff:.2%}). Normal = all other aligned days. This is computed from the loaded window.")
         left,right=st.columns(2)
         for col,subset,title in [(left,normal,"Normal-day correlations"),(right,stress,"Stress-day correlations")]:
@@ -308,14 +361,16 @@ def replay_and_relationship(frame: pd.DataFrame, relationship=False):
         min_date=asset_frame.date.min().date(); max_date=asset_frame.date.max().date()
         end_date=st.date_input("Replay as of",value=max_date,min_value=min_date,max_value=max_date)
         replay=asset_frame[asset_frame.date.dt.date <= end_date]
+        context_frame=frame[frame.date.dt.date <= end_date]
+        market_provenance(meta or {},[asset],asset_frame.date.min(),replay.date.max(),extra=f"selected replay cutoff {end_date}")
         fig=px.line(replay,x="date",y="close",title=f"{asset} historical replay through {end_date}")
         fig.update_layout(**PLOT_LAYOUT,yaxis_title="Close",xaxis_title="Trading date")
         st.plotly_chart(fig,use_container_width=True,config={"displaylogo":False})
-        st.caption(f"Replay uses {len(replay):,} rows from {min_date} to {end_date}. Source/mode metadata is available in Data & Pipeline; replay is historical exploration, not point-in-time advice.")
+        st.caption(f"Replay uses {len(replay):,} rows from {min_date} to {end_date}. All counts and rows below are filtered to the same cutoff; replay is historical exploration, not point-in-time advice.")
         cols=st.columns(4)
-        for col, num, title, copy in zip(cols,[len(frame),frame.symbol.nunique(),frame.date.nunique(),"ready"],["raw rows","assets","sessions","analysis"],["provider adapter","shared schema","aligned dates","research views"]):
+        for col, num, title, copy in zip(cols,[len(context_frame),context_frame.symbol.nunique(),context_frame.date.nunique(),"ready"],["rows at cutoff","assets at cutoff","sessions at cutoff","analysis"],["provider adapter","shared schema","aligned dates","research views"]):
             col.metric(title,num); col.caption(copy)
-        st.dataframe(frame.sort_values("date",ascending=False).head(15),use_container_width=True)
+        st.dataframe(context_frame.sort_values("date",ascending=False).head(15),use_container_width=True)
 
 
 def portfolio_lab(frame: pd.DataFrame):
@@ -367,13 +422,16 @@ def pipeline(meta: dict, rows: int):
 
 def main():
     if "mode" not in st.session_state: st.session_state.mode="demo"
+    pages=["Overview","Markets","Economics","Event Impact","Hypothesis Lab","Historical Replay","Relationship Explorer","Portfolio Lab","Company Fundamentals","Learn Finance","Data & Pipeline"]
+    if "page" not in st.session_state: st.session_state.page="Overview"
     with st.sidebar:
         st.markdown("<div class='sidebar-brand'>FinScope ◒</div><div class='sidebar-copy'>Financial & economic intelligence laboratory.<br>Learn by investigating.</div>",unsafe_allow_html=True)
         mode=st.radio("Data mode",["demo","live"],index=0,help="Demo uses deterministic offline fixtures. Live attempts public endpoints and falls back visibly when unavailable.")
         st.session_state.mode=mode
         days=st.slider("History (trading days)",180,900,540,30)
         st.markdown("<div class='kicker' style='margin-top:1rem'>RESEARCH DESK</div>",unsafe_allow_html=True)
-        page=st.radio("Navigate",["Overview","Markets","Economics","Event Impact","Hypothesis Lab","Historical Replay","Relationship Explorer","Portfolio Lab","Company Fundamentals","Learn Finance","Data & Pipeline"],label_visibility="collapsed")
+        page=st.radio("Navigate",pages,index=pages.index(st.session_state.page),label_visibility="collapsed")
+        st.session_state.page=page
         st.markdown("<div class='source-note'>Educational research tool. Not investment advice.</div>",unsafe_allow_html=True)
     symbols=("SPY","QQQ","GLD","TLT","USO","BTC-USD")
     with st.spinner("Loading market tape…"):
@@ -381,10 +439,10 @@ def main():
     if page=="Overview": overview(frame,meta)
     elif page=="Markets": markets(frame)
     elif page=="Economics": economics()
-    elif page=="Event Impact": event_impact(frame)
-    elif page=="Hypothesis Lab": hypothesis_lab(frame)
-    elif page=="Historical Replay": replay_and_relationship(frame,False)
-    elif page=="Relationship Explorer": replay_and_relationship(frame,True)
+    elif page=="Event Impact": event_impact(frame,meta)
+    elif page=="Hypothesis Lab": hypothesis_lab(frame,meta)
+    elif page=="Historical Replay": replay_and_relationship(frame,False,meta)
+    elif page=="Relationship Explorer": replay_and_relationship(frame,True,meta)
     elif page=="Portfolio Lab": portfolio_lab(frame)
     elif page=="Company Fundamentals": fundamentals()
     elif page=="Learn Finance": learn()

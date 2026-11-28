@@ -19,3 +19,11 @@ Unit tests cover returns, compounding, annualized metrics, drawdown, Sharpe, cor
 HDFS/Pig/Spark integration is not marked passed unless those runtimes are actually installed and a genuine job is run on the target machine.
 
 Browser visual inspection was attempted through the available Windows browser bridge but the bridge could not determine the current browser URL and stopped safely. No visual pass is claimed.
+
+## Round 2 revision verification
+
+- Overview leaders/laggards now sort on numeric returns before percentage formatting.
+- Historical Replay counts and latest-row table are filtered to the selected replay cutoff.
+- Event Impact, Hypothesis Lab, and Relationship Explorer show source, mode, and observation-period provenance beside analysis outputs.
+- Overview research prompts use working Streamlit navigation buttons.
+- Tests and compilation passed after these changes; final Streamlit health and diff checks were run after the report update.
