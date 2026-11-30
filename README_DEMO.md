@@ -13,11 +13,11 @@ Open http://localhost:8501.
 
 ## Play the round
 
-1. Read the case intro and the date boundary. Everything on the chart is historical evidence before the hidden target session.
+1. Read the news desk and switch between the two interpretations. Use the beginner guide to look up terms and turn a hypothetical percentage move into index points.
 2. Inspect the tape: price path, VIX pulse, five-day momentum, annualized volatility, and rate context.
 3. Type a next-close prediction into the number field. This is deliberately not a multiple-choice quiz.
 4. Press **Lock prediction**.
-5. Read the reveal: actual close, signed error, direction, score, streak, and the rule trace.
+5. Read the reveal for the named event, dates, original releases, actual close, signed error, and score.
 6. Press **Next case** to move to a different historical market regime or **Replay case** to test the same evidence again.
 
 ## Scoring rules

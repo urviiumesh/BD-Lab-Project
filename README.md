@@ -10,7 +10,7 @@ Every round is a historical case file built from public FRED observations. The p
 
 The game opens directly into the case room:
 
-- A cinematic dark interface with case number, score, streak, source badge, and one clear objective.
+- A dark case room with a curated digest of news known by the decision close, two ways to interpret it, and an interactive glossary and forecast calculator. The event name, dates, and primary-source links appear after submission.
 - Real S&P 500 price history as the primary tape.
 - VIX volatility and effective federal funds rate as context clues.
 - An interactive price and VIX chart that adds your prediction and the actual close after submission.
@@ -84,7 +84,9 @@ Setup downloads the source snapshots into `data/game/` locally:
 - `sp500_fred.csv` — FRED series `SP500`, S&P 500 daily close.
 - `vix_fred.csv` — FRED series `VIXCLS`, CBOE Volatility Index.
 - `fed_funds_fred.csv` — FRED series `DFF`, effective federal funds rate.
-- `case_file.csv` — 279 rows across 9 cases generated from those observations.
+- `case_file.csv` — 279 rows across 9 curated cases from February 2020 through September 2024. Each case has 31 observed S&P 500 trading closes and the next trading close as the scoring target. The builder skips rows with missing index levels and carries the latest available contextual observation forward on missing dates. The rate series uses historical observation dates, which can differ from publication dates.
+- Units are S&P 500 index points, VIX index points, and an annual percentage rate for DFF. Returns are close-to-close changes expressed as fractions in the CSV. The S&P series excludes dividends.
+- The news is handwritten context in `app/briefings.py`, with primary-source citations per case. The data feed contains prices and rates rather than articles. The cases are selected for teaching and a score on them does not measure live forecasting skill.
 
 Sources:
 
@@ -93,10 +95,10 @@ Sources:
 - [FRED DFF series](https://fred.stlouisfed.org/series/DFF)
 - [FRED data download service](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
 
-The download script can refresh the snapshots from FRED and rebuild the cases:
+Refresh the snapshots and rebuild the case file using WSL:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\download_game_data.ps1
+wsl -d Ubuntu -- bash -lc 'cd /mnt/d/FinTech && bash scripts/wsl/download_game_data.sh'
 ```
 
 ## Run locally
@@ -128,6 +130,7 @@ The latest pipeline evidence is written to `data/processed/java_pipeline_evidenc
 
 ```text
 app/Home.py                         Night Market game UI
+app/briefings.py                    Blind news, beginner terms and source links
 data/game/                          FRED snapshots, case file, derived metrics
 scripts/build_game_cases.py        case-file builder
 scripts/wsl/                        local WSL2 setup and pipeline commands
