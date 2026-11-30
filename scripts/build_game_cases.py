@@ -18,6 +18,11 @@ GAME = ROOT / "data" / "game"
 OUT = GAME / "case_file.csv"
 
 CASE_DATES = {
+    "NM-01A": ("1987-10-19", "Feedback loops", "A broad sell-off tests market liquidity."),
+    "NM-01B": ("1998-09-23", "Forced selling", "A highly leveraged fund faces distress."),
+    "NM-01C": ("2000-04-14", "Growth at any price", "A technology-heavy index falls sharply."),
+    "NM-01D": ("2008-09-15", "Funding freeze", "A major broker fails."),
+    "NM-01E": ("2008-09-29", "Policy uncertainty", "An emergency rescue bill fails a vote."),
     "NM-01": ("2020-02-20", "The Quiet Break", "A long calm has started to bend. Is the next print continuation or a trap?"),
     "NM-02": ("2020-03-09", "The Convexity Test", "Volatility is no longer whispering. Decide how much of the shock is already priced."),
     "NM-03": ("2020-03-16", "The Air Pocket", "The tape is moving faster than the headline cycle. Your job is to price the next session."),
@@ -59,12 +64,12 @@ def rounded(value: float | None, digits: int = 10) -> float | str:
     return round(value, digits) if value is not None else ""
 
 
-def build() -> list[dict[str, object]]:
-    sp500 = read_series("sp500_fred.csv", "SP500")
+def build_series(symbol: str, filename: str, cases: dict) -> list[dict[str, object]]:
+    index_levels = read_series(filename, symbol)
     vix = read_series("vix_fred.csv", "VIXCLS")
     fed = read_series("fed_funds_fred.csv", "DFF")
-    dates = sorted(sp500)
-    prices = [sp500[item] for item in dates]
+    dates = sorted(index_levels)
+    prices = [index_levels[item] for item in dates]
     vix_values: list[float | None] = []
     fed_values: list[float | None] = []
     last_vix: float | None = None
@@ -72,13 +77,13 @@ def build() -> list[dict[str, object]]:
     for item in dates:
         if item in vix:
             last_vix = vix[item]
-        if item in fed:
-            last_fed = fed[item]
         vix_values.append(last_vix)
         fed_values.append(last_fed)
+        if item in fed:
+            last_fed = fed[item]
     returns = [None] + [prices[index] / prices[index - 1] - 1.0 for index in range(1, len(prices))]
     rows: list[dict[str, object]] = []
-    for case_id, (decision_text, title, intro) in CASE_DATES.items():
+    for case_id, (decision_text, title, intro) in cases.items():
         if decision_text not in dates:
             raise RuntimeError(f"FRED series does not contain required target date: {decision_text}")
         decision_index = dates.index(decision_text)
@@ -108,11 +113,17 @@ def build() -> list[dict[str, object]]:
                     "target_return": rounded(returns[next_index]),
                     "target_vix": rounded(vix_values[next_index], 6),
                     "target_direction": "UP" if returns[next_index] >= 0 else "DOWN",
-                    "source": "FRED:SP500 + FRED:VIXCLS + FRED:DFF",
+                    "source": f"FRED:{symbol} + FRED:VIXCLS + FRED:DFF",
                     "source_url": "https://fred.stlouisfed.org/",
                 }
             )
     return rows
+
+
+def build() -> list[dict[str, object]]:
+    older = {key: value for key, value in CASE_DATES.items() if key.startswith("NM-01") and len(key) == 6}
+    modern = {key: value for key, value in CASE_DATES.items() if key not in older}
+    return build_series("NASDAQCOM", "NASDAQCOM.csv", older) + build_series("SP500", "sp500_fred.csv", modern)
 
 
 if __name__ == "__main__":

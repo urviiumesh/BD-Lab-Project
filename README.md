@@ -11,9 +11,9 @@ Every round is a historical case file built from public FRED observations. The p
 The game opens directly into the case room:
 
 - A dark case room with a curated digest of news known by the decision close, two ways to interpret it, and an interactive glossary and forecast calculator. The event name, dates, and primary-source links appear after submission.
-- Real S&P 500 price history as the primary tape.
-- VIX volatility and effective federal funds rate as context clues.
-- An interactive price and VIX chart that adds your prediction and the actual close after submission.
+- Nasdaq Composite and S&P 500 close histories, with switchable VIX, Treasury yield and oil exhibits.
+- A Finance Academy sidebar with five lessons that progress from reading prices and returns to interpreting risk, valuation and conflicting evidence.
+- An interactive chart that adds your prediction and the actual close after submission. Misses trigger hints about direction or the size of the move.
 - A free-text numeric next-close prediction. The player must type the number.
 - Rule-based scoring for accuracy and direction, with a streak and a flat-forecast benchmark.
 - Reveal screen with the actual close, signed error, points, rule trace, and a research takeaway.
@@ -25,11 +25,11 @@ This is historical replay and financial education, not trading advice or a promi
 
 ```text
 FRED public CSV series
-  SP500 + VIXCLS + DFF
+  SP500 / NASDAQCOM + VIXCLS + DFF
           |
           v
 scripts/build_game_cases.py
-  nine real historical case files
+  fourteen historical case files
           |
           v
 HDFS bronze: /finscope/bronze/night_market/case_file.csv
@@ -84,7 +84,9 @@ Setup downloads the source snapshots into `data/game/` locally:
 - `sp500_fred.csv` — FRED series `SP500`, S&P 500 daily close.
 - `vix_fred.csv` — FRED series `VIXCLS`, CBOE Volatility Index.
 - `fed_funds_fred.csv` — FRED series `DFF`, effective federal funds rate.
-- `case_file.csv` — 279 rows across 9 curated cases from February 2020 through September 2024. Each case has 31 observed S&P 500 trading closes and the next trading close as the scoring target. The builder skips rows with missing index levels and carries the latest available contextual observation forward on missing dates. The rate series uses historical observation dates, which can differ from publication dates.
+- `NASDAQCOM.csv` — Nasdaq Composite daily closes for the older windows. `DGS10.csv` is the US ten-year Treasury yield in percent, and `DCOILWTICO.csv` is WTI spot crude in dollars per barrel. The UI joins the latter two by observation date as optional exhibits and leaves missing observations blank.
+- `case_file.csv` — 434 rows across 14 curated cases from October 1987 through September 2024. Each case contains 31 observed trading closes plus a next-session scoring target. The builder skips missing index closes, uses a prior observed effective funds rate, and carries the last VIX observation forward when missing. VIX is unavailable for the 1987 round. Historical observation dates can differ from publication dates. The schema retains the original `sp500` column name for the target index level, with the source column identifying which index applies.
+- Case coverage includes Black Monday, LTCM, the dot-com unwind, two stages of the global financial crisis, the pandemic and oil shock, inflation and rate changes, regional bank failures, and an employment-driven sell-off. The deck is a teaching selection.
 - Units are S&P 500 index points, VIX index points, and an annual percentage rate for DFF. Returns are close-to-close changes expressed as fractions in the CSV. The S&P series excludes dividends.
 - The news is handwritten context in `app/briefings.py`, with primary-source citations per case. The data feed contains prices and rates rather than articles. The cases are selected for teaching and a score on them does not measure live forecasting skill.
 
@@ -93,6 +95,9 @@ Sources:
 - [FRED S&P 500 series](https://fred.stlouisfed.org/series/SP500)
 - [FRED VIXCLS series](https://fred.stlouisfed.org/series/VIXCLS)
 - [FRED DFF series](https://fred.stlouisfed.org/series/DFF)
+- [Nasdaq Composite](https://fred.stlouisfed.org/series/NASDAQCOM)
+- [Ten-year Treasury yield](https://fred.stlouisfed.org/series/DGS10)
+- [WTI crude oil](https://fred.stlouisfed.org/series/DCOILWTICO)
 - [FRED data download service](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
 
 Refresh the snapshots and rebuild the case file using WSL:
