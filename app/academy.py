@@ -33,16 +33,18 @@ LESSONS = {
 def render_academy():
     st.title("Finance Academy")
     st.write("Work through five lessons, then apply them to a case. Switch lessons without losing your forecast progress.")
-    lesson = st.selectbox("Choose a lesson", list(LESSONS))
+    reading, practice = st.columns([2.15, 1], gap="large")
+    lesson = reading.selectbox("Choose a lesson", list(LESSONS))
     foundation, intermediate, exercise = LESSONS[lesson]
-    st.subheader("Start here")
-    st.write(foundation)
-    st.subheader("Build on it")
-    st.write(intermediate)
-    st.info(exercise)
+    reading.subheader("Start here")
+    reading.write(foundation)
+    reading.subheader("Build on it")
+    reading.write(intermediate)
+    practice.subheader("Try it")
+    practice.write(exercise)
     if lesson.startswith("1"):
-        move = st.slider("Test a market move (%)", -20, 20, 5)
-        st.metric("Next close from 4,000", f"{4000 * (1 + move / 100):,.0f}", f"{move:+d}%")
+        move = practice.slider("Test a market move (%)", -20, 20, 5)
+        practice.metric("Next close from 4,000", f"{4000 * (1 + move / 100):,.0f}", f"{move:+d}%")
     if lesson.startswith("3"):
-        rate = st.slider("Annual discount rate (%)", 1, 15, 5)
-        st.metric("What $100 in 10 years is worth today", f"${100 / (1 + rate / 100)**10:.2f}")
+        rate = practice.slider("Annual discount rate (%)", 1, 15, 5)
+        practice.metric("What $100 in 10 years is worth today", f"${100 / (1 + rate / 100)**10:.2f}")
