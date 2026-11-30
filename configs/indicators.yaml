@@ -1,8 +1,0 @@
-indicators:
-  CPI: {name: Consumer Price Index, unit: index, source: bls, series: CUUR0000SA0, frequency: monthly}
-  CORE_CPI: {name: CPI excluding food and energy, unit: index, source: bls, series: CUUR0000SA0L1E, frequency: monthly}
-  UNEMPLOYMENT: {name: Unemployment rate, unit: percent, source: bls, series: LNS14000000, frequency: monthly}
-  NONFARM_PAYROLLS: {name: Total nonfarm payroll employment, unit: thousands, source: bls, series: CES0000000001, frequency: monthly}
-  GDP: {name: GDP, unit: current USD, source: world_bank, indicator: NY.GDP.MKTP.CD, frequency: annual}
-  GDP_GROWTH: {name: GDP growth, unit: percent, source: world_bank, indicator: NY.GDP.MKTP.KD.ZG, frequency: annual}
-  INFLATION: {name: Inflation, unit: percent, source: world_bank, indicator: FP.CPI.TOTL.ZG, frequency: annual}

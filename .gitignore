@@ -14,4 +14,7 @@ data/processed/*.csv
 data/processed/*.crc
 data/processed/*.log
 data/processed/health_local.json
+data/processed/
+data/game/*.csv
+data/game/derived/
 

@@ -1,76 +1,137 @@
-# FinScope
+# FinScope Night Market
 
-FinScope is a locally hosted financial and economic intelligence laboratory for learning finance through attributable observations, transparent analytics, and reproducible Hadoop/Pig/Spark processing.
+Night Market is a dark, interactive finance analysis game built around one question:
 
-The application is implemented for a local Windows + WSL2 environment. It does not require Docker.
+> Given 31 real market closes, can you forecast the next one?
 
-## What is implemented
+Every round is a historical case file built from public FRED observations. The player sees the evidence, types a numeric forecast, locks it, and then gets the real outcome, a rule-based score, and a short explanation of which signals helped or hurt. There are no uploads, no multiple-choice prompts, and no fake values.
 
-- A Streamlit research workspace with Overview, Markets, Economics, Event Impact, Hypothesis Lab, Historical Replay, Relationship Explorer, Portfolio Lab, Company Fundamentals, Learn Finance, and Data & Pipeline pages.
-- Public-data adapters for Coinbase candles, U.S. Treasury rates, BLS, World Bank, EIA, SEC XBRL facts, and GDELT metadata search.
-- HDFS bronze/silver/gold/stream/checkpoint zones.
-- Pig MapReduce cleaning for market and event data plus a market-event join.
-- Spark SQL batch analysis for returns, correlations, and portfolio summaries.
-- Spark Structured Streaming with file replay, watermarking, deduplication, aggregation, and HDFS checkpointing.
-- Evidence JSON written by the runtime wrappers and surfaced in the UI.
-- Unit tests for financial math, event alignment, hypothesis classification, provider provenance, schemas, and pipeline evidence.
+## Feature
 
-## Prerequisites
+The game opens directly into the case room:
 
-- Windows 10/11 with WSL2 enabled.
-- An Ubuntu WSL distribution. If it is not installed: `wsl --install -d Ubuntu` from an elevated PowerShell, then restart if Windows asks.
-- Python 3.11+ on Windows for Streamlit and tests. The Hadoop/Pig/Spark runtime uses Java/Python inside WSL2.
-- Internet access for the first runtime download and public-data ingestion. After setup, local replay and processing can run from the downloaded files.
+- A cinematic dark interface with case number, score, streak, source badge, and one clear objective.
+- Real S&P 500 price history as the primary tape.
+- VIX volatility and effective federal funds rate as context clues.
+- An interactive price and VIX chart that adds your prediction and the actual close after submission.
+- A free-text numeric next-close prediction. The player must type the number.
+- Rule-based scoring for accuracy and direction, with a streak and a flat-forecast benchmark.
+- Reveal screen with the actual close, signed error, points, rule trace, and a research takeaway.
+- Case rotation and replay. The app is intentionally one experience instead of a collection of disconnected dashboards.
 
-## First-time setup
+This is historical replay and financial education, not trading advice or a promise that the rules predict live markets.
 
-Run from `D:\FinTech`:
+## Architecture
+
+```text
+FRED public CSV series
+  SP500 + VIXCLS + DFF
+          |
+          v
+scripts/build_game_cases.py
+  nine real historical case files
+          |
+          v
+HDFS bronze: /finscope/bronze/night_market/case_file.csv
+          |
+          v
+Hadoop Java MapReduce
+  src/main/java/com/finscope/hadoop/CaseMapReduce.java
+          |
+          v
+HDFS silver: /finscope/silver/night_market/hadoop
+          |
+          v
+Pig Latin launched by Java 17
+  src/main/java/com/finscope/pig/PigCaseRunner.java
+  pipelines/pig/game_features.pig
+          |
+          v
+HDFS silver: /finscope/silver/night_market/pig
+          |
+          v
+Spark SQL Java 17
+  src/main/java/com/finscope/spark/JavaSparkGameMetrics.java
+          |
+          v
+HDFS gold + data/game/derived/spark_metrics.csv
+          |
+          v
+Streamlit Night Market UI
+  app/Home.py
+```
+
+The Java pipeline is real Java code, not a Python alias:
+
+- Hadoop MapReduce mapper/reducer: `CaseMapReduce.java`.
+- Pig execution driver: `PigCaseRunner.java`, using `game_features.pig` for the Pig Latin transformation.
+- Spark SQL job: `JavaSparkGameMetrics.java`.
+- All three execute on Java 17 inside local WSL2. The downloaded Apache runtimes live outside the repository under the WSL user runtime.
+
+## Tech stack
+
+- UI: Streamlit + Plotly + custom CSS.
+- Data preparation: Python only for joining the downloaded public series into deterministic case files.
+- Distributed processing: Hadoop 3.5.0 HDFS/YARN, Pig 0.18.0, Spark 3.5.6.
+- Language/runtime: Java 17 for Hadoop, Pig runner and Spark job; Python 3.11+ for the UI and case builder.
+- Local orchestration: WSL2 Ubuntu scripts. Docker is not required.
+- Storage: local files for the game and HDFS bronze/silver/gold zones for the processing proof.
+
+## Real datasets
+
+Setup downloads the source snapshots into `data/game/` locally:
+
+- `sp500_fred.csv` — FRED series `SP500`, S&P 500 daily close.
+- `vix_fred.csv` — FRED series `VIXCLS`, CBOE Volatility Index.
+- `fed_funds_fred.csv` — FRED series `DFF`, effective federal funds rate.
+- `case_file.csv` — 279 rows across 9 cases generated from those observations.
+
+Sources:
+
+- [FRED S&P 500 series](https://fred.stlouisfed.org/series/SP500)
+- [FRED VIXCLS series](https://fred.stlouisfed.org/series/VIXCLS)
+- [FRED DFF series](https://fred.stlouisfed.org/series/DFF)
+- [FRED data download service](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
+
+The download script can refresh the snapshots from FRED and rebuild the cases:
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\download_game_data.ps1
+```
+
+## Run locally
+
+First-time WSL2 runtime setup:
+
+```powershell
+python -m pip install -r requirements.txt
 powershell -ExecutionPolicy Bypass -File .\scripts\setup_wsl.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\start_wsl.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\health_wsl.ps1
 ```
 
-The setup downloads the pinned Hadoop, Pig, and Spark archives into the WSL user runtime, installs Java/Python dependencies, fetches public market and Treasury observations, and uploads the data into HDFS. It does not install software into the repository and does not use Docker.
-
-## Run the end-to-end data platform
+Build and execute the complete Java/Hadoop/Pig/Spark pipeline:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_pig_wsl.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\run_spark_batch_wsl.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\replay_wsl.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\run_streaming_wsl.ps1 -Once
+powershell -ExecutionPolicy Bypass -File .\scripts\run_game_pipeline_wsl.ps1
 ```
 
-The wrappers return non-zero on failure and write compact evidence to `data/processed/`. The detailed Hadoop/Pig/Spark logs are under `logs/` and are ignored by Git.
-
-## Launch the application
-
-After setup, the single documented application launch command is:
+Launch the game:
 
 ```powershell
 python -m streamlit run app/Home.py
 ```
 
-Open http://localhost:8501. The Data & Pipeline page shows the latest local Hadoop, Pig, Spark batch, replay, and streaming evidence. The HDFS NameNode, YARN, and JobHistory pages are available at http://localhost:9870, http://localhost:8088, and http://localhost:19888.
+Open http://localhost:8501.
 
-## Tests
+The latest pipeline evidence is written to `data/processed/java_pipeline_evidence.json`, `java_hadoop_evidence.json`, `java_pig_evidence.json`, and `java_spark_evidence.json`. HDFS and YARN can be inspected at http://localhost:9870 and http://localhost:8088.
 
-```powershell
-python -m pytest -q
-python -m compileall -q app analytics ingestion pipelines tests
+## Repository map
+
+```text
+app/Home.py                         Night Market game UI
+data/game/                          FRED snapshots, case file, derived metrics
+scripts/build_game_cases.py        case-file builder
+scripts/wsl/                        local WSL2 setup and pipeline commands
+src/main/java/com/finscope/         Java Hadoop, Pig and Spark implementations
+pipelines/pig/game_features.pig    Pig Latin transformation
+infrastructure/wsl/                 HDFS/YARN/Spark configuration
 ```
-
-## Stop the local services
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\stop_hadoop.ps1
-```
-
-## Data posture and limitations
-
-The application never substitutes synthetic values when a provider fails. `data/sample/` contains small labelled fixtures for tests and demonstrations. The current offline event demo uses `data/sample/events.csv` and is explicitly marked `TEST_DEMO_FIXTURE` in the setup manifest because GDELT availability is not guaranteed. Replace it with a legally obtained event export before making event-impact claims. The SEC/EIA/World Bank adapters are available for research pages but do not silently fill missing observations.
-
-This is a research and education tool, not investment advice, a trading system, or a guarantee of causal inference.
-

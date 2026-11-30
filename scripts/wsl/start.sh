@@ -24,9 +24,5 @@ if ! ss -ltn 2>/dev/null | grep -q ':10020 '; then
   nohup mapred historyserver > "$HADOOP_LOG_DIR/historyserver.out" 2>&1 < /dev/null &
   sleep 3
 fi
-hdfs dfs -mkdir -p /finscope/bronze/market/source=coinbase /finscope/bronze/macro/source=treasury /finscope/bronze/events/source=fixture /finscope/silver/market /finscope/silver/events /finscope/silver/market_events /finscope/gold/returns /finscope/gold/correlations /finscope/gold/portfolio /finscope/gold/stream_metrics /finscope/stream/inbox /finscope/checkpoints
-if [[ -f "$FINSCOPE_RAW/market_observations.csv" ]]; then hdfs dfs -put -f "$FINSCOPE_RAW/market_observations.csv" /finscope/bronze/market/source=coinbase/; fi
-if [[ -f "$FINSCOPE_RAW/events.csv" ]]; then hdfs dfs -put -f "$FINSCOPE_RAW/events.csv" /finscope/bronze/events/source=fixture/; fi
-treasury=$(find "$FINSCOPE_RAW" -name 'treasury_yield_curve_*.csv' -type f | head -n 1 || true)
-if [[ -n "$treasury" ]]; then hdfs dfs -put -f "$treasury" /finscope/bronze/macro/source=treasury/; fi
+hdfs dfs -mkdir -p /finscope/bronze/night_market
 echo "[hadoop] HDFS, YARN, and JobHistoryServer started; namenode=http://localhost:9870 resourcemanager=http://localhost:8088 history=http://localhost:19888"

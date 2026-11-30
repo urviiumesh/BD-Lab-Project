@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
-<configuration>
-  <property><name>fs.defaultFS</name><value>hdfs://localhost:9000</value></property>
-  <property><name>hadoop.tmp.dir</name><value>__FINSCOPE_ROOT__/.runtime/hadoop/tmp</value></property>
-  <property><name>hadoop.proxyuser.%USERNAME%.hosts</name><value>*</value></property>
-  <property><name>hadoop.proxyuser.%USERNAME%.groups</name><value>*</value></property>
-</configuration>
