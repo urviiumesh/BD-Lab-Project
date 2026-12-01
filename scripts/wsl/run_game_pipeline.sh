@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-if [[ ! -s "$FINSCOPE_ROOT/data/game/NASDAQCOM.csv" || ! -s "$FINSCOPE_ROOT/data/game/DGS10.csv" || ! -s "$FINSCOPE_ROOT/data/game/DCOILWTICO.csv" || ! -s "$FINSCOPE_ROOT/data/game/sp500_fred.csv" ]]; then
+MISSING=0
+for f in sp500_fred.csv NASDAQCOM.csv NIKKEI225.csv DGS10.csv T10Y2Y.csv DCOILWTICO.csv DEXUSUK.csv DEXJPUS.csv DEXSZUS.csv DEXTHUS.csv CBBTCUSD.csv CPIAUCSL.csv UNRATE.csv; do
+  [[ -s "$FINSCOPE_ROOT/data/game/$f" ]] || MISSING=1
+done
+if [[ "$MISSING" == "1" ]]; then
   bash "$FINSCOPE_ROOT/scripts/wsl/download_game_data.sh"
 else
   python3 "$FINSCOPE_ROOT/scripts/build_game_cases.py"
@@ -24,7 +28,7 @@ payload = {
     "stages": ["Hadoop Java MapReduce", "Pig Latin via Java runner", "Spark SQL Java"],
     "case_rows": len(rows),
     "cases": len({row["case_id"] for row in rows}),
-    "source": "FRED SP500, NASDAQCOM, VIXCLS, DFF",
+    "source": "FRED SP500, NASDAQCOM, NIKKEI225, FX, CBBTCUSD, VIXCLS, DFF, DGS10, T10Y2Y, DCOILWTICO, CPIAUCSL, UNRATE",
     "completed_at_utc": datetime.now(timezone.utc).isoformat(),
 }
 json.dump(payload, open(sys.argv[1], "w", encoding="utf-8"), indent=2)

@@ -7,12 +7,18 @@ import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 
+import org.apache.spark.sql.expressions.Window;
+import org.apache.spark.sql.expressions.WindowSpec;
+
+import static org.apache.spark.sql.functions.abs;
 import static org.apache.spark.sql.functions.avg;
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.count;
 import static org.apache.spark.sql.functions.max;
 import static org.apache.spark.sql.functions.min;
 import static org.apache.spark.sql.functions.round;
+import static org.apache.spark.sql.functions.sum;
+import static org.apache.spark.sql.functions.when;
 
 /**
  * Spark SQL batch stage implemented in Java. It calculates the clue metrics
@@ -55,7 +61,20 @@ public final class JavaSparkGameMetrics {
             new StructField("target_vix", DataTypes.DoubleType, false, org.apache.spark.sql.types.Metadata.empty()),
             new StructField("target_direction", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty()),
             new StructField("source", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty()),
-            new StructField("source_url", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty())
+            new StructField("source_url", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("asset_code", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("asset_label", DataTypes.StringType, false, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("ust10y", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("curve_2s10s", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("wti", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("cpi_yoy", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("unemployment", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            // Added by the Pig stage.
+            new StructField("win_low", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("win_high", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("range_pos", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("daily_sigma", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty()),
+            new StructField("move_z", DataTypes.DoubleType, true, org.apache.spark.sql.types.Metadata.empty())
         });
 
         Dataset<Row> input = spark.read()
@@ -72,8 +91,22 @@ public final class JavaSparkGameMetrics {
                     round(avg("vix"), 4).alias("average_vix"),
                     round(max("vix"), 4).alias("peak_vix"),
                     round(avg("return_1d"), 8).alias("average_daily_return"),
-                    round(max("vol_20d"), 8).alias("peak_annualized_volatility")
+                    round(max("vol_20d"), 8).alias("peak_annualized_volatility"),
+                    round(max(abs(col("return_1d"))), 8).alias("largest_daily_move"),
+                    sum(when(col("return_1d").gt(0), 1).otherwise(0)).alias("up_days")
                 );
+
+        // Spark window functions: running peak and drawdown inside each case
+        // window. The deepest drawdown teaches how far a market had already
+        // fallen before the decision close.
+        WindowSpec running = Window.partitionBy("case_id").orderBy("history_index")
+                .rowsBetween(Window.unboundedPreceding(), Window.currentRow());
+        Dataset<Row> drawdowns = input
+                .withColumn("running_peak", max("sp500").over(running))
+                .withColumn("drawdown", col("sp500").divide(col("running_peak")).minus(1.0))
+                .groupBy("case_id")
+                .agg(round(min("drawdown"), 8).alias("max_drawdown"));
+        metrics = metrics.join(drawdowns, "case_id");
 
         // Join the aggregate clue metrics back to the last visible row. The
         // target columns remain available for the game reveal after a guess.
